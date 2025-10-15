@@ -1,0 +1,258 @@
+Recommendas — Database & Naming Standards ⇄ Schema Map (What to Build, Name to Use)
+How to use this file
+ Find your current Milestone below. Build only the items listed for that milestone.
+ Field and table names are given here so you don’t need to read the whole spec.
+ If something new is needed, use the AI prompt at the end of that milestone to extend the schema, then get approval.
+Always follow the Multi‑Tenant Rules (separate doc). Every table below includes (owner_type, owner_id) and all queries must filter by them.
+
+Naming Conventions for Indexes and Constraints
+Index Naming Convention (ix_)
+All indexes start with ix_ (short for index).
+
+Format: ix_<table>_<column1>[_<column2>]
+
+Examples: ix_letters_owner_type_owner_id, ix_invites_status.
+
+Why: quick to trace table/columns, avoids random names, easier performance debugging.
+Foreign Key Constraint Naming (fk_)
+All foreign keys start with fk_.
+Format: fk_<table>_<ref_table>
+
+Example: fk_letters_invites, fk_signatures_letters.
+
+Unique Constraint Naming (uq_)
+All unique constraints may start with uq_.
+Format: uq_<table>_<column1>[_<column2>]
+
+Example: uq_user_profiles_username, uq_company_profiles_company_slug, uq_trust_codes_code.
+
+
+Milestone 1 — Accounts & Profiles
+Tables (create now):
+user_profiles (id, username, first_name, last_name, job_title, company, email, phone_e164, created_at, updated_at)
+company_profiles (id, company_slug, name, contact_person, address_json, email, website, created_at, updated_at)
+
+Required uniques & indexes:
+uq_user_profiles_username
+uq_company_profiles_company_slug
+(Add standard indexes on FK columns as they appear later.)
+
+APIs to expose:
+Auth: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout
+Profile fetch (dashboard): GET /api/owner/me → returns (owner_type, owner_id, profile)
+Public pages: GET /{username}, GET /company/{companyslug} (return minimal public JSON for now)
+
+Seeds:
+Demo user @amina, demo company bluewave.
+
+AI prompt (paste in PR):
+“Review Milestone 1 profiles. Validate uniques, propose missing indexes, and generate Postgres migrations (up/down). Ensure slugs are citext and unique.”
+
+Acceptance:
+Public profile URLs resolve and show only allowed fields; private fields are hidden.
+
+
+Milestone 2 — Invitation & Writing Flow
+Tables (create/extend now):
+invites (id, owner_type, owner_id, email, token, status, expires_at, created_at, updated_at)
+letters (id, owner_type, owner_id, invite_id, body_text, ai_corrected_text, status, pdf_asset_id, is_featured, created_at, updated_at)
+
+Indexes:
+ix_invites_owner_type_owner_id
+ix_invites_status
+ix_letters_owner_type_owner_id
+ix_letters_status
+uq_invites_token
+
+APIs:
+Dashboard: POST /api/owner/invites (create invite), GET /api/owner/invites?status=
+Public invite link: GET /invite/{token} (validate + show editor shell)
+Writer: POST /invite/{token}/draft (save text), POST /invite/{token}/ai-correct (AI grammar), POST /invite/{token}/submit (finalize → create/update letter)
+
+Rules:
+After submit, letter content is locked (cannot edit; only delete in dashboard later).
+
+AI prompt:
+“Check invites/letters schema for Milestone 2. Generate SQL migrations, validation, and error messages (grammar-checked). Provide token expiry logic outline.”
+
+Acceptance:
+Invite email generated with link; recommender writes text, runs AI correction, previews, submits; letter appears in dashboard as Completed.
+
+
+Milestone 3 — PDF Generation & Storage
+Tables (create/extend now):
+pdf_assets (id, owner_type, owner_id, letter_id, s3_key, signed_at, created_at)
+
+Indexes:
+ix_pdf_assets_owner_type_owner_id
+uq_pdf_assets_letter_id (1 final PDF per letter)
+
+APIs/Jobs:
+Job: generate PDF on letter submit, upload to S3 under {owner_type}/{owner_id}/letters/{letter_id}.pdf
+Dashboard: GET /api/owner/letters/{id}/download → returns signed URL
+
+AI prompt:
+“Design PDF generation job with Puppeteer/html-pdf. Produce S3 key format and signed URL policy. Generate migrations and sample code signatures.”
+
+Acceptance:
+Submitting a letter generates a PDF, stores in S3, and download works via signed URL.
+
+
+Milestone 4 — E‑Signatures
+Tables (create/extend now):
+signatures (id, letter_id, signature_type, signature_data, created_at)
+
+Indexes:
+ix_signatures_letter_id
+
+APIs:
+Writer: POST /invite/{token}/signature (draw/typed)
+Job update: re‑render letter PDF including signature (update pdf_assets)
+
+AI prompt:
+“Add signatures to letters. Provide SQL migration and PDF merge logic. Ensure safe base64 processing for draw signatures and style mapping for typed.”
+
+Acceptance:
+Signed letters show signature in the final PDF.
+
+
+Milestone 5 — Dashboards
+Tables (extend/queries):
+Reuse letters, pdf_assets, invites
+
+Indexes (confirm):
+ix_letters_owner_type_owner_id
+ix_letters_status
+
+APIs (Dashboard):
+GET /api/owner/letters?status=in_progress|completed
+DELETE /api/owner/letters/{id} (soft delete)
+POST /api/owner/letters/{id}/feature (toggle)
+GET /api/owner/invites (list)
+
+AI prompt:
+“Design dashboard list endpoints with pagination and status filters. Produce SQL and soft-delete strategy. Grammar-check column labels and errors.”
+
+Acceptance:
+Lists show In Progress and Completed; delete works (soft delete); download buttons work.
+
+
+Milestone 6 — Public Profile Pages
+Tables (extend/queries):
+Reuse user_profiles, company_profiles, letters, pdf_assets
+
+Indexes (confirm):
+uq_user_profiles_username
+uq_company_profiles_company_slug
+ix_letters_owner_type_owner_id
+
+APIs:
+Public: GET /{username} (name, job title, 1 featured letter)
+Public: GET /company/{companyslug} (company name, website, up to 3 featured letters)
+
+AI prompt:
+“Provide public profile queries with feature filters. Generate sample responses and caching strategy (short TTL). Ensure private fields are never exposed.”
+
+Acceptance:
+Featuring a letter makes it show on the public page (1 for user, up to 3 for company). Private fields remain hidden.
+
+
+Milestone 7 — Trust Codes
+Tables (create/extend now):
+trust_codes (id, owner_type, owner_id, letter_id, code, is_active, created_at, updated_at)
+Indexes:
+uq_trust_codes_code
+ix_trust_codes_owner_type_owner_id
+
+APIs:
+Dashboard: POST /api/owner/trust-codes (create for a letter), DELETE /api/owner/trust-codes/{id}
+Public: GET /trust/{code} → show the single letter if active
+Rules:
+Deactivating a code immediately invalidates the link.
+AI prompt:
+“Create trust code system. Provide collision‑safe code generation, SQL migrations, and access checks to verify letter ownership. Draft error messages.”
+Acceptance:
+Generated code links to only that letter; disabling code breaks access.
+
+
+Milestone 8 — Privacy, Legal, & Storage Hardening
+Tables (extend/logging):
+Optional consent_logs (id, owner_type, owner_id, letter_id, consent_text, consent_checked_at, ip, user_agent, created_at)
+Reuse message_logs (for email events)
+Indexes:
+ix_consent_logs_owner_type_owner_id
+ix_message_logs_owner_type_owner_id
+
+APIs/Jobs:
+Add consent checkbox to submission form; persist consent log.
+Use private S3 bucket + signed URLs with expiration.
+Log every download/share event in message_logs or separate download_logs if preferred.
+
+AI prompt:
+“Harden privacy and storage. Provide consent logging schema, S3 policy (private + signed URLs), and audit log events. Suggest retention periods.”
+
+
+Acceptance:
+Submission requires consent; letters cannot be edited; downloads use expiring signed URLs; access/downloads are logged.
+Quick Reminders (every milestone)
+Always include (owner_type, owner_id) and index them.
+Status values are lowercase.
+Use jsonb for flexible fields (e.g., address_json).
+Never accept (owner_type, owner_id) from the client—resolve from JWT or slug.
+All public pages/routes must resolve tenant from slug before querying.
+All error messages and template text must be grammar‑checked by AI.
+
+
+What are ix_, fk_, and uq_ Prefixes?
+We use consistent prefixes for database constraints and indexes. This avoids random system-generated names and makes debugging/maintenance easier.
+ix_ → Indexes
+Format: ix_<table>_<column1>[_<column2>]
+
+
+Examples:
+ix_users_email → index on users.email
+ix_letters_owner_type_owner_id → composite index on (owner_type, owner_id) in letters
+ix_appointments_business_id_staff_id_start_at → composite index on (business_id, staff_id, start_at) in appointments
+
+Why:
+Easy to trace which table/columns an index belongs to.
+Avoids mystery names like idx12345.
+Makes query plans and performance debugging predictable.
+
+Rule of Thumb:
+Always prefix with ix_.
+Always include table name + column names in order.
+
+fk_ → Foreign Keys
+Format: fk_<table>_<ref_table>
+
+
+Examples:
+fk_letters_invites → foreign key from letters.invite_id → invites.id
+fk_signatures_letters → foreign key from signatures.letter_id → letters.id
+
+Why:
+Immediately shows parent/child relationship.
+
+Prevents long system defaults like letters_invite_id_fkey.
+Makes migrations and schema diffs clearer.
+
+uq_ → Unique Constraints
+Format: uq_<table>_<column1>[_<column2>]
+
+Examples:
+uq_user_profiles_username → ensures user_profiles.username is unique
+uq_company_profiles_company_slug → ensures company_profiles.company_slug is unique
+uq_trust_codes_code → ensures trust codes cannot be duplicated
+
+Why:
+Enforces uniqueness explicitly.
+Keeps constraint names human-readable and consistent across projects.
+
+Golden Rule
+Always use these prefixes consistently:
+ix_ = indexes
+fk_ = foreign keys
+uq_ = unique constraints
+
+This ensures every database object is instantly recognizable and avoids future confusion.

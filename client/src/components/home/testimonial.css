@@ -1,0 +1,16 @@
+.testimonials-section .nav-tabs .nav-link {
+  border: none;
+  color: #6c757d;
+  font-weight: 500;
+}
+
+.testimonials-section .nav-tabs .nav-link.active {
+  color: #000;
+  border-bottom: 2px solid #000;
+  background: transparent;
+}
+
+.testimonials-section .carousel-control-prev,
+.testimonials-section .carousel-control-next {
+  width: 5%;
+}

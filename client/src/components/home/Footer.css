@@ -1,0 +1,14 @@
+/* Footer.css */
+.app-badges > div > div {
+  position: relative;
+  z-index: 10;
+}
+
+.platform-icon {
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.platform-icon:hover {
+  transform: scale(1.05);
+}

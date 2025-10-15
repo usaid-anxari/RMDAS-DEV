@@ -1,0 +1,80 @@
+✅ Recommendas – Stage 1 MVP (Developer-Safe Version)- No mobile app for now 
+
+🎯 Core Purpose:
+A platform for collecting, organizing, and showcasing recommendation letters, built for individuals and companies.
+
+🔑 Core Features (Visible to Dev Team)
+✅ 1. User & Company Profiles (with Custom URLs)
+Two account types:
+
+User: recommendas.com/username
+Company: recommendas.com/company/companyname
+Basic profile fields:
+User: First Name, Last Name (private), Job Title, Company (private), Email (private), Phone (private)
+Company: Name, Contact Person (private), Address (private), Email, Website
+
+✅ 2. Invite & Write a Recommendation
+Invitation flow:
+Send invitation via email to recommender
+Unique link opens Recommendas writing interface
+Writing interface:
+Plain text input
+AI grammar improvement using ChatGPT API
+Preview + submit → PDF auto-generated
+PDF auto-linked to recipient’s profile
+
+✅ 3. E-Signature Integration (Basic)
+Signature options for recommender:
+Draw (mouse or touchscreen)
+Typed (stylized font)
+
+✅ 4. Dashboard
+For both user and company accounts:
+List of recommendation letters
+“In Progress”
+“Completed”
+Downloadable PDFs
+Letter status
+
+✅ 5. Public Profile Pages
+User URL shows:
+Name
+Job Title
+1 featured recommendation
+Company URL shows:
+Company name
+Website
+Up to 3 featured letters
+
+✅ 6. Trust Code Access
+Each letter generates an optional Trust Code for private access sharing
+Example: recommendas.com/trust/ABX123
+
+✅ 7. Privacy, Legal, & Storage
+All recommendations stored securely (e.g., AWS S3)
+Consent confirmation before letter submission
+Letters cannot be edited once submitted (only deleted)
+
+📦 Tech Stack (Suggested)
+Frontend: React + Tailwind
+Backend: Node.js / Nest.js
+Database: PostgreSQL
+Storage: AWS S3
+PDF Generation: html-pdf / Puppeteer
+AI: ChatGPT API
+Signature Pad: Signature.js or similar
+Auth: JWT-based
+Email: SendGrid or Resend
+
+✅ Stage 1 MVP Deliverables:
+✅ User & Company registration w/ custom URLs
+✅ Invite + Write + Submit flow with AI correction
+✅ Auto-generate PDF & store to profile
+✅ Basic dashboard (track + download)
+✅ Public profile pages
+✅ Simple e-signature
+✅ Trust code system for access
+✅ GDPR-compliant consent
+
+Core Distribution:
+✅ Public Profile Pages: Custom URLs for individuals and companies.

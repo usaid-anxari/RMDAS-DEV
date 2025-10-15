@@ -1,0 +1,167 @@
+Step 1 → Milestones (Sequential Delivery Plan)
+
+Recommendas — MVP Milestones 
+⚠️ Developer Rules
+Work milestone by milestone, in exact order.
+
+
+Must record Loom demo for CEO approval before moving forward.
+No feature outside the current milestone.
+Everything is multi-tenant: every record belongs to a user or company (business_id = company, user_id = individual).
+
+
+
+Milestone 1 — Accounts & Profiles
+Goal: Users and Companies can register and have their own profile URLs.
+ Why: Foundation for the platform.
+What to build:
+Registration/login (JWT-based).
+Two account types: User or Company.
+Custom slugs for profiles:
+recommendas.com/username
+recommendas.com/company/companyname
+
+
+Profile fields:
+User: first name, last name (private), job title, company (private), email (private), phone (private).
+Company: name, contact person (private), address (private), email, website.
+Dashboard landing with empty state: “No recommendations yet.”
+
+
+Acceptance:
+CEO creates user profile → accessible at /username.
+CEO creates company profile → accessible at /company/companyname.
+Private fields are not visible on public page.
+
+
+Milestone 2 — Invitation & Writing Flow
+Goal: Collect recommendations through an invite link.
+ Why: Core value of Recommendas.
+What to build:
+Dashboard: “Send Invite” → enter recommender’s email.
+Unique link generated (/invite/UUID).
+Writing interface:
+Text editor (plain text).
+AI grammar improve button (ChatGPT API).
+
+Preview before submit.
+Submission flow:
+Generates recommendation letter record.
+Locks content (cannot be edited later).
+Status: “In Progress” → “Completed.”
+
+
+Acceptance:
+CEO sends invite → gets unique link.
+Recommender writes text, clicks AI correction → grammar improved.
+Preview shows corrected text.
+Submit → letter saved in dashboard.
+
+
+
+Milestone 3 — PDF Generation & Storage
+Goal: Every submitted letter becomes a permanent PDF.
+ Why: Legal + credibility.
+What to build:
+Generate PDF (html-pdf or Puppeteer).
+Store PDF securely on AWS S3.
+Link PDF to the user/company profile.
+Dashboard: “Download PDF” button.
+
+
+Acceptance:
+CEO submits test letter.
+PDF auto-generated, stored in S3, and downloadable from dashboard.
+
+
+
+Milestone 4 — E-Signatures
+Goal: Recommenders can sign letters.
+ Why: Adds authenticity.
+What to build:
+Signature options:
+Draw (Signature.js).
+Typed (stylized font).
+Embed signature at bottom of PDF.
+Store signed letter as final copy.
+
+
+Acceptance:
+CEO submits test invite.
+Recommender signs via drawing.
+PDF shows embedded signature.
+
+
+
+Milestone 5 — Dashboards
+Goal: Users/Companies manage their recommendation letters.
+ Why: Organize data + track progress.
+What to build:
+Dashboard tabs: “In Progress” and “Completed.”
+Each row: recommender name, status, download PDF.
+Ability to delete (mark as removed, not edit).
+
+
+Acceptance:
+CEO dashboard shows 1 “In Progress” letter, 1 “Completed.”
+Download works, edit is blocked, delete works.
+
+
+
+Milestone 6 — Public Profile Pages
+Goal: Display selected recommendations publicly.
+ Why: Showcase credibility.
+What to build:
+User profile (/username): name, job title, 1 featured recommendation.
+Company profile (/company/companyname): company name, website, up to 3 featured recommendations.
+Public view: only shows featured recommendations, not all.
+
+
+Acceptance:
+CEO marks 1 letter as featured → appears on /username.
+Company marks 3 letters featured → appear on /company/companyname.
+
+
+
+Milestone 7 — Trust Codes
+Goal: Allow private sharing of letters with secure codes.
+ Why: Enables selective sharing.
+What to build:
+Every letter can generate a Trust Code (/trust/ABX123).
+Visiting link shows only that letter.
+Code can be disabled by owner.
+
+
+Acceptance:
+CEO generates Trust Code for a letter.
+Visiting /trust/ABX123 → shows letter only.
+Disabling code → link becomes invalid.
+
+
+
+Milestone 8 — Privacy, Legal, & Storage Hardening
+Goal: Ensure compliance and security.
+ Why: Letters contain sensitive data.
+What to build:
+Consent checkbox before submission: “I consent to submit this recommendation.”
+Letters cannot be edited once submitted (only deleted).
+Secure storage of PDFs in AWS S3 (private buckets, signed URLs).
+Logs for every download/share.
+
+
+Acceptance:
+CEO submits letter → must check consent.
+Letter locked after submission.
+Download link expires if shared after X minutes (signed URL).
+
+
+🔑 End of Stage 1 MVP Deliverables:
+Accounts + profiles
+
+Invitation + writing flow with AI correction
+PDF generation + storage
+Basic e-signature
+Dashboard tracking
+Public profiles
+Trust codes
+GDPR/consent & secure storage

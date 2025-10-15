@@ -1,0 +1,116 @@
+Recommendas — How to Use the Multi-Tenant Model (Stage 1)
+
+Read this first. All data is tenant-scoped. If your code doesn’t resolve the tenant and filter by it, it’s wrong.
+Simple explanation (for the team)
+Tenant = Profile Owner. In Recommendas there are two owner types:
+User profile (individual) → public URL: recommendas.com/{username}
+Company profile → public URL: recommendas.com/company/{companyslug}
+
+
+Every business-owned record must include:
+ owner_type ('user'|'company') and owner_id (UUID)
+Backend must always filter by (owner_type, owner_id) so data from one owner never leaks to another.
+
+Public pages use a slug:
+User: {username} → maps to (owner_type='user', owner_id)
+Company: company/{companyslug} → maps to (owner_type='company', owner_id)
+
+What to build (hard requirements)
+1) Tenant keys on all tables
+Add both columns on every owner-scoped table:
+owner_type text CHECK (owner_type IN ('user','company'))
+
+
+owner_id UUID NOT NULL
+ Examples: letters, invites, trust_codes, pdf_assets, featured_links, message_logs.
+Profiles themselves are their own roots:
+user_profiles(id, username, …)
+company_profiles(id, company_slug, …)
+
+2) Tenant resolver (middleware)
+Dashboard APIs (private): Resolve (owner_type, owner_id) from the JWT/session.
+If the logged-in account is a user → owner_type='user', owner_id = user_profile.id
+If the logged-in account is a company admin → owner_type='company', owner_id = company_profile.id
+Public pages/APIs: Resolve from URL:
+/@{username} or /{username} → lookup user_profiles.username
+/company/{companyslug} → lookup company_profiles.company_slug
+If resolver cannot find a tenant → reject request with 404/403 (never default to “global”).
+
+3) Role + tenant scope
+A user can only read/write rows where (row.owner_type, row.owner_id) = their context.
+A company admin can only read/write rows where (row.owner_type='company', row.owner_id = their company id).
+
+4) Routes / URLs (examples)
+Public
+GET /{username} → public user profile (featured letter)
+GET /company/{companyslug} → public company profile (up to 3 featured)
+GET /trust/{code} → private letter view by trust code
+
+Dashboard (must be tenant-scoped server-side)
+GET /api/owner/me → returns (owner_type, owner_id, …)
+POST /api/owner/invites → create email invite
+POST /api/owner/letters → (from invite submit)
+GET /api/owner/letters?status=in_progress|completed
+POST /api/owner/letters/{id}/feature
+DELETE /api/owner/letters/{id} → soft delete
+POST /api/owner/trust-codes / DELETE /api/owner/trust-codes/{id}
+
+Server must ignore any owner_type/owner_id sent by the client and use the resolved context instead.
+5) Indexes & safety
+Add composite index on every big table:
+ ix_<table>_owner_type_owner_id
+
+Unique slugs:
+uq_user_profiles_username
+uq_company_profiles_company_slug
+Log request_id + (owner_type, owner_id) on every request and background job so you can trace issues.
+
+6) Storage & PDFs
+S3 keys must be tenant-scoped to prevent collisions and ease purging:
+ s3://…/{owner_type}/{owner_id}/letters/{letter_id}.pdf
+Generate signed URLs for downloads; never expose raw S3 paths.
+
+Acceptance (CEO tests)
+Create a user profile (e.g., @amina) and a company profile (/company/bluewave).
+As @amina, create an invite → write/submit a letter → it does not appear in Bluewave’s dashboard.
+As Bluewave admin, do the same → it does not appear in @amina’s dashboard.
+Visit /{username} and /company/{companyslug} → each shows only its own featured letters.
+Try to access /api/owner/letters for the other tenant while logged in → 403 Forbidden.
+
+Reminders to repeat in every milestone
+Milestone 1 (Accounts & Profiles): slugs map to (owner_type, owner_id); all dashboards use the resolver.
+Milestone 2 (Invites & Writing): invites and letters must store (owner_type, owner_id) from context, not request body.
+Milestone 3 (PDF & Storage): PDFs saved under the tenant S3 prefix.
+Milestone 4 (E-Signature): signatures stored against the correct (owner_type, owner_id, letter_id).
+Milestone 5 (Dashboard): list queries filter by (owner_type, owner_id) only.
+Milestone 6 (Public Pages): public fetches resolve tenant from slug; show only featured items belonging to that tenant.
+Milestone 7 (Trust Codes): trust code lookups must confirm the code belongs to the current tenant (or route dedicated lookup without leaking other tenants).
+Milestone 8 (Privacy & Legal): audit logs and consent flags also carry (owner_type, owner_id).
+
+Do / Don’t (pin this in #dev)
+Do
+✅ Add (owner_type, owner_id) to every owner-scoped row.
+✅ Resolve tenant from JWT (dashboard) or slug (public).
+✅ Enforce tenant filter in middleware/service layer, not per-endpoint copy/paste.
+✅ Log (owner_type, owner_id) on every request/job and into S3 key paths.
+
+Don’t
+❌ Never accept owner_type/owner_id from the frontend body/query.
+❌ Never run a query without WHERE owner_type=? AND owner_id=?.
+❌ Never return data before confirming tenant scope.
+
+Minimal table pattern
+user_profiles(id, username, …)
+company_profiles(id, company_slug, …)
+invites(id, owner_type, owner_id, email, token, status, …)
+letters(id, owner_type, owner_id, invite_id, body_text, ai_corrected_text, status, pdf_asset_id, …)
+pdf_assets(id, owner_type, owner_id, s3_key, signed_at, …)
+trust_codes(id, owner_type, owner_id, letter_id, code, is_active, …)
+message_logs(id, owner_type, owner_id, channel, to_address, status, …)
+
+Quick security checklist
+Middleware sets ctx.owner_type and ctx.owner_id once → repositories must read from context.
+
+Unit test: cross-tenant read/write attempts → must fail.
+Public endpoints verify slug exists and is active before returning.
+Webhooks (email provider) and background jobs include (owner_type, owner_id) in payloads.
