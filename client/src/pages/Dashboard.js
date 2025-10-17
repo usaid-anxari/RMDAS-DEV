@@ -3,6 +3,7 @@ import DashboardLayout from "../components/dashboards/DashboardLayout";
 import StatsOverview from "../components/dashboards/StatsOverview";
 import RecentActivity from "../components/dashboards/RecentActivity";
 import RecommendationRequests from "../components/dashboards/RecommendationRequests";
+import MyRecommendations from "../components/dashboards/MyRecommendations";
 import QuickActions from "../components/dashboards/QuickActions";
 import WidgetComponents from "../components/dashboards/WidgetComponent";
 import useAxios from "../api/axiosClient";
@@ -86,8 +87,11 @@ const Dashboard = () => {
         <StatsOverview />
 
         <div className="row mt-4">
-          <div className="col-lg-12 mb-4">
+          <div className="col-lg-6 mb-4">
             <RecommendationRequests />
+          </div>
+          <div className="col-lg-6 mb-4">
+            <MyRecommendations />
           </div>
         </div>
 

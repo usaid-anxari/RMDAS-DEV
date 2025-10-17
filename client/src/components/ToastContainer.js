@@ -74,33 +74,6 @@ const ToastContainer = () => {
           </Toast.Body>
         </Toast>
       ))}
-      
-      <style jsx>{`
-        @keyframes slideInRight {
-          from {
-            transform: translateX(100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0);
-            opacity: 1;
-          }
-        }
-        
-        .toast {
-          backdrop-filter: blur(10px);
-          border-radius: 12px !important;
-        }
-        
-        .toast-header {
-          border-radius: 12px 12px 0 0 !important;
-          font-weight: 600;
-        }
-        
-        .toast-body {
-          border-radius: 0 0 12px 12px !important;
-        }
-      `}</style>
     </BootstrapToastContainer>
   );
 };

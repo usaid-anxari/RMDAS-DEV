@@ -139,6 +139,38 @@ export class RecommendationsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post(':id/feature')
+  @HttpCode(HttpStatus.OK)
+  async toggleFeatured(
+    @Param('id') id: string,
+    @Request() req: any,
+  ) {
+    try {
+      const auth0Id = req.user?.auth0Id;
+      if (!auth0Id) {
+        return {
+          success: false,
+          message: 'Authentication required',
+          statusCode: 401,
+        };
+      }
+
+      const result = await this.recommendationsService.toggleFeatured(id, auth0Id);
+      return {
+        success: true,
+        data: result,
+        message: result.isFeatured ? 'Recommendation featured' : 'Recommendation unfeatured',
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: error.message,
+        statusCode: error.status || 400,
+      };
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('my-recommendations')
   @HttpCode(HttpStatus.OK)
   async getMyRecommendations(@Request() req: any) {

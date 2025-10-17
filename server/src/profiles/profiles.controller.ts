@@ -28,12 +28,14 @@ import {
   toPublicCompanyResponse,
   toPublicUserResponse,
 } from './profiles.presenter.js';
+import { RecommendationsRepository } from '../recommendations/recommendation.repository.js';
 
 @Controller() // ← REMOVED 'api' prefix (relies on global prefix)
 export class ProfilesController {
   constructor(
     private readonly profilesService: ProfilesService,
     private readonly configService: ConfigService,
+    private readonly recommendationsRepo: RecommendationsRepository,
   ) {}
 
   /**
@@ -188,20 +190,35 @@ export class ProfilesController {
   @Get('user/:slug')
   @HttpCode(200)
   async getUserPublicProfile(@Param('slug') slug: string) {
+    // Validate slug
     if (!slug || slug.trim() === '') {
       throw new NotFoundException('Slug is required');
     }
 
-    const found = await this.profilesService.findBySlug(
-      slug,
-      AccountType.USER,
-    );
-    if (!found) {
+    // Sanitize slug (prevent injection)
+    const sanitizedSlug = slug.trim().toLowerCase();
+
+    // Find profile by slug
+    const found = await this.profilesService.findBySlug(sanitizedSlug, AccountType.USER);
+    if (!found || !found.profile) {
       throw new NotFoundException('User profile not found');
     }
+
+    const userProfile = found.profile as any;
+
+    // Get featured recommendations for user (max 1, only completed)
+    const allRecommendations = await this.recommendationsRepo.findByRecipientId(
+      userProfile.ownerId,
+    );
+    console.log(`Remation : ${JSON.stringify(allRecommendations)}`);
+    
+    const featured = allRecommendations
+      .filter((r) => (r as any).isFeatured === true && r.status === 'completed')
+      .slice(0, 1);
+
     return {
       type: 'user',
-      profile: toPublicUserResponse(found.profile as any),
+      profile: toPublicUserResponse(userProfile, featured[0]),
     };
   }
 
@@ -212,20 +229,37 @@ export class ProfilesController {
   @Get('company/:slug')
   @HttpCode(200)
   async getCompanyPublicProfile(@Param('slug') slug: string) {
+    // Validate slug
     if (!slug || slug.trim() === '') {
       throw new NotFoundException('Slug is required');
     }
 
+    // Sanitize slug (prevent injection)
+    const sanitizedSlug = slug.trim().toLowerCase();
+
+    // Find profile by slug
     const found = await this.profilesService.findBySlug(
-      slug,
+      sanitizedSlug,
       AccountType.COMPANY,
     );
-    if (!found) {
+    if (!found || !found.profile) {
       throw new NotFoundException('Company profile not found');
     }
+
+    const companyProfile = found.profile as any;
+
+    // Get featured recommendations for company (max 3, only completed)
+    const allRecommendations = await this.recommendationsRepo.findByRecipientId(
+      companyProfile.ownerId,
+    );
+
+    const featured = allRecommendations
+      .filter((r) => (r as any).isFeatured === true && r.status === 'completed')
+      .slice(0, 3);
+
     return {
       type: 'company',
-      profile: toPublicCompanyResponse(found.profile as any),
+      profile: toPublicCompanyResponse(companyProfile, featured),
     };
   }
 
@@ -262,9 +296,10 @@ export class ProfilesController {
       data: {
         profile: {
           type: profile.type,
-          name: profile.type === 'user' 
-            ? `${(profile.profile as any).firstName} ${(profile.profile as any).lastName}`.trim()
-            : (profile.profile as any).companyName,
+          name:
+            profile.type === 'user'
+              ? `${(profile.profile as any).firstName} ${(profile.profile as any).lastName}`.trim()
+              : (profile.profile as any).companyName,
           slug: (profile.profile as any).slug,
         },
         message: 'Welcome to your dashboard!',

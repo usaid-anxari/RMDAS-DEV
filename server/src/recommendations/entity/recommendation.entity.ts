@@ -91,6 +91,10 @@ export class Recommendation {
   @Column({ name: 'submitted_at', type: 'timestamptz', nullable: true })
   submittedAt: Date;
 
+  // Featured status for public profiles
+  @Column({ name: 'is_featured', type: 'boolean', default: false })
+  isFeatured: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

@@ -206,6 +206,30 @@ export class RecommendationsService {
   }
 
   /**
+   * Toggle featured status for recommendation
+   */
+  async toggleFeatured(id: string, auth0Id: string): Promise<any> {
+    const profileResult = await this.profilesService.findProfileByAuth0Id(auth0Id);
+    
+    if (!profileResult) {
+      throw new NotFoundException('User profile not found');
+    }
+
+    const ownerId = profileResult.profile.ownerId;
+    const updated = await this.recommendationsRepo.toggleFeatured(id, ownerId);
+    
+    if (!updated) {
+      throw new NotFoundException('Failed to update recommendation');
+    }
+
+    return {
+      id: updated.id,
+      isFeatured: (updated as any).isFeatured,
+      updatedAt: updated.updatedAt
+    };
+  }
+
+  /**
    * Get recommendations for authenticated user
    */
   async getRecommendationsForUser(auth0Id: string): Promise<any> {
@@ -240,6 +264,7 @@ export class RecommendationsService {
       signatureType: rec.signatureType,
       signatureData: rec.signatureData,
       isLocked: rec.isLocked,
+      isFeatured: rec.isFeatured,
       submittedAt: rec.submittedAt,
       createdAt: rec.createdAt
     }));

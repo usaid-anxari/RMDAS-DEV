@@ -95,6 +95,21 @@ export class RecommendationsRepository {
   }
 
   /**
+   * Toggle featured status for recommendation
+   */
+  async toggleFeatured(id: string, recipientId: string): Promise<Recommendation | null> {
+    const recommendation = await this.findById(id);
+    if (!recommendation || recommendation.recipientId !== recipientId) {
+      throw new Error('Recommendation not found or access denied');
+    }
+
+    const newFeaturedStatus = !recommendation.isFeatured;
+    await this.repository.update(id, { isFeatured: newFeaturedStatus });
+    
+    return await this.findById(id);
+  }
+
+  /**
    * Check if invitation already has a locked recommendation
    */
   async hasLockedRecommendation(invitationId: string): Promise<boolean> {
